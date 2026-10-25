@@ -13,7 +13,9 @@ from dataclasses import dataclass
 import numpy as np
 
 # Event names, in the order their delay lines are laid out in feature space.
-PREDICTORS = ("cue", "behavior")
+# "added_cue" is a second sensory cue shown at the same time as "cue"; it is
+# only used in the blocking demonstration.
+PREDICTORS = ("cue", "behavior", "added_cue")
 
 
 @dataclass(frozen=True)
@@ -49,22 +51,27 @@ def delay_line(cfg: TaskConfig, event: str, onset: int) -> np.ndarray:
     return X
 
 
-def make_trial(cfg: TaskConfig, kind: str = "rewarded") -> Trial:
+def make_trial(cfg: TaskConfig, kind: str = "rewarded", cues: tuple[str, ...] = ("cue",)) -> Trial:
     """Build one trial.
 
     kind:
       "rewarded"     cue -> behavior -> reward (the training trial)
       "omission"     cue -> behavior -> (reward withheld)
       "unpredicted"  reward alone, with no preceding cue or behavior
+
+    cues: which sensory cues are shown at cue_time ("cue", "added_cue", or both).
     """
     if kind not in ("rewarded", "omission", "unpredicted"):
         raise ValueError(f"Unknown trial kind: {kind!r}")
+    if not set(cues) <= {"cue", "added_cue"}:
+        raise ValueError(f"Unknown cue in {cues!r}")
 
     X = np.zeros((cfg.n_steps, cfg.n_features))
     r = np.zeros(cfg.n_steps)
 
     if kind in ("rewarded", "omission"):
-        X += delay_line(cfg, "cue", cfg.cue_time)
+        for cue in cues:
+            X += delay_line(cfg, cue, cfg.cue_time)
         X += delay_line(cfg, "behavior", cfg.behavior_time)
     if kind in ("rewarded", "unpredicted"):
         r[cfg.reward_time] = cfg.reward_magnitude

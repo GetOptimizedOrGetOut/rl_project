@@ -55,10 +55,29 @@ A larger α (for example 0.5) gives a ridge that stays at full height. Both cue 
 lines are active from t = 20 onward, so the effective learning rate there is 2α = 1,
 and an omission then wipes out the learned prediction completely.
 
+### Blocking
+
+```
+python run_blocking.py              # 150 pretraining, 150 compound, 50 trials with B removed
+```
+
+1. **Pretraining:** cue A → lever → reward, until A predicts the reward.
+2. **Compound:** cue B is shown at the same moment as A, and the reward is always delivered.
+3. **B removed:** A alone again.
+
+During the compound phase, A already predicts the reward, so δ = 0 and cue B's weights
+never grow. Learning about B is *blocked*. Removing B leaves the expectation at cue
+onset unchanged (V = 1.00 before and after), because A drives it. In a control run
+with no pretraining, B gets a share of the prediction (V = 0.50).
+`figures/blocking.png` shows the training curves, V(t) within a trial, and the
+expectation each cue evokes.
+
 ## Layout
 
-- `td_dopamine/task.py`: trial structure, delay-line stimulus representation, and the trial types (rewarded, omission, unpredicted)
+- `td_dopamine/task.py`: trial structure, delay-line stimulus representation, the trial types (rewarded, omission, unpredicted), and the choice of cues shown
 - `td_dopamine/model.py`: the linear TD(0) learner
 - `run_experiment.py`: training, probe trials, and plots
+- `plot_fig3.py`: the Fig. 3 3D reproduction
+- `run_blocking.py`: the blocking demonstration
 
 Requires NumPy and Matplotlib.

@@ -97,26 +97,31 @@ on every trial, and δ(t) at the end of each phase.
 ### Choosing to pull the lever
 
 ```
-python run_lever_choice.py          # 300 trials, critic α = 0.3, actor β = 0.5, seed 0
+python run_lever_choice.py          # 300 trials, cue at t = 5–25, critic α = 0.3, actor β = 0.5, seed 0
 ```
 
-At every time step the agent chooses to pull the lever or do nothing. Only a pull at
-the moment the cue appears registers and earns the reward at t = 30; every other
-outcome gives no reward. The critic is the same TD(0) learner as above, and a
+At every time step the agent chooses to pull the lever or do nothing. The cue appears
+at a random time on each trial (uniform over t = 5–25; `--cue-min`, `--cue-max`). Only
+a pull at the moment the cue appears registers and earns the reward 20 steps after the
+cue, the original cue → reward interval; every other outcome gives no reward. Because
+the cue moves, pulling at a fixed clock time doesn't pay; the agent has to respond to
+the cue itself. The critic is the same TD(0) learner as above, and a
 registered pull starts the lever's delay line, as the scripted press did. An actor
 holds P(pull) at each step and is trained by the same δ:
 θ ← θ + β δ(t+1) (a(t) − p(t)) y(t), where y(t) is the cue's delay line plus a
 "no cue yet" indicator.
 
-Across 20 seeds, P(pull) at the cue reaches 0.95–0.99 within 300 trials. Once
-trained, δ fires at the cue. If the agent then does nothing, δ dips right away, at
-the moment of the missed pull, not at the reward time.
+Across seeds, P(pull) at the cue reaches about 0.97 within 300 trials, whenever the
+cue appears; with the default seed, a cue at t = 23 gives P(pull) = 0.98 at t = 23
+and 0.03 at t = 10. Once trained, δ fires at the cue. If the agent then does
+nothing, δ dips right away, at the moment of the missed pull, not at the reward
+time.
 
 Choices at other times have no effect, so their probabilities are not driven
-anywhere. Before the cue, the actor credits the cue's burst to whatever it did at
-t = 9, so that probability wanders to an arbitrary value from seed to seed (mean
-0.49 across seeds). Making the agent do nothing at those times would need a cost
-for pulling, which the task as specified doesn't have.
+anywhere. Before the cue, the actor credits the cue's burst to whatever it did on
+the step before, so that probability wanders to an arbitrary value from seed to
+seed. Making the agent do nothing at those times would need a cost for pulling,
+which the task as specified doesn't have.
 
 ## Layout
 

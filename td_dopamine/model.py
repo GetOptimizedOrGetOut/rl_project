@@ -23,6 +23,15 @@ class TDModel:
     def value(self, x: np.ndarray) -> float:
         return float(x @ self.w)
 
+    def step(self, x_prev: np.ndarray, v_prev: float, x: np.ndarray, r: float,
+             learn: bool = True) -> tuple[float, float]:
+        """One TD(0) step: return (delta(t), V(t)) and update the weights of x(t-1)."""
+        v = self.value(x)
+        delta = r + self.gamma * v - v_prev
+        if learn:
+            self.w += self.alpha * delta * x_prev
+        return delta, v
+
     def run_trial(self, trial: Trial, learn: bool = True) -> tuple[np.ndarray, np.ndarray]:
         """Step through one trial online; return (delta, V) per time step.
 
@@ -37,10 +46,6 @@ class TDModel:
         v_prev = 0.0
         for t in range(n_steps):
             x = trial.X[t]
-            v = self.value(x)
-            delta[t] = trial.r[t] + self.gamma * v - v_prev
-            if learn:
-                self.w += self.alpha * delta[t] * x_prev
-            V[t] = v
+            delta[t], V[t] = self.step(x_prev, v_prev, x, trial.r[t], learn)
             x_prev, v_prev = x, self.value(x)
         return delta, V

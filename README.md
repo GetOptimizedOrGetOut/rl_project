@@ -94,6 +94,30 @@ B → reward link moves back to B.
 `figures/second_order_conditioning.png` shows δ at each event across training, δ(t)
 on every trial, and δ(t) at the end of each phase.
 
+### Choosing to pull the lever
+
+```
+python run_lever_choice.py          # 300 trials, critic α = 0.3, actor β = 0.5, seed 0
+```
+
+At every time step the agent chooses to pull the lever or do nothing. Only a pull at
+the moment the cue appears registers and earns the reward at t = 30; every other
+outcome gives no reward. The critic is the same TD(0) learner as above, and a
+registered pull starts the lever's delay line, as the scripted press did. An actor
+holds P(pull) at each step and is trained by the same δ:
+θ ← θ + β δ(t+1) (a(t) − p(t)) y(t), where y(t) is the cue's delay line plus a
+"no cue yet" indicator.
+
+Across 20 seeds, P(pull) at the cue reaches 0.95–0.99 within 300 trials. Once
+trained, δ fires at the cue. If the agent then does nothing, δ dips right away, at
+the moment of the missed pull, not at the reward time.
+
+Choices at other times have no effect, so their probabilities are not driven
+anywhere. Before the cue, the actor credits the cue's burst to whatever it did at
+t = 9, so that probability wanders to an arbitrary value from seed to seed (mean
+0.49 across seeds). Making the agent do nothing at those times would need a cost
+for pulling, which the task as specified doesn't have.
+
 ## Layout
 
 - `td_dopamine/task.py`: trial structure, delay-line stimulus representation, the trial types (rewarded, omission, unpredicted), and the choice of cues shown
@@ -102,5 +126,6 @@ on every trial, and δ(t) at the end of each phase.
 - `plot_fig3.py`: the Fig. 3 3D reproduction
 - `run_blocking.py`: the blocking demonstration
 - `run_second_order.py`: the second-order conditioning demonstration
+- `run_lever_choice.py`: the agent chooses when to pull the lever (TD(0) critic plus a δ-trained actor)
 
 Requires NumPy and Matplotlib.

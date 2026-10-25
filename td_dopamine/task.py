@@ -13,8 +13,8 @@ from dataclasses import dataclass
 import numpy as np
 
 # Event names, in the order their delay lines are laid out in feature space.
-# "added_cue" is a second sensory cue shown at the same time as "cue"; it is
-# only used in the blocking demonstration.
+# "added_cue" is a second sensory cue, used in the blocking (shown with "cue")
+# and second-order conditioning (shown before "cue") demonstrations.
 PREDICTORS = ("cue", "behavior", "added_cue")
 
 
@@ -25,10 +25,18 @@ class TaskConfig:
     behavior_time: int = 20    # lever press, a fixed latency after the cue
     reward_time: int = 30      # juice delivery, a fixed delay after the press
     reward_magnitude: float = 1.0
+    added_cue_time: int | None = None  # onset of "added_cue"; None means together with the cue
 
     def __post_init__(self):
         if not 0 <= self.cue_time < self.behavior_time < self.reward_time < self.n_steps:
             raise ValueError("Require 0 <= cue < behavior < reward < n_steps.")
+        if self.added_cue_time is not None and not 0 <= self.added_cue_time < self.behavior_time:
+            raise ValueError("Require 0 <= added_cue_time < behavior.")
+
+    def onset(self, cue: str) -> int:
+        if cue == "added_cue" and self.added_cue_time is not None:
+            return self.added_cue_time
+        return self.cue_time
 
     @property
     def n_features(self) -> int:
@@ -59,7 +67,7 @@ def make_trial(cfg: TaskConfig, kind: str = "rewarded", cues: tuple[str, ...] = 
       "omission"     cue -> behavior -> (reward withheld)
       "unpredicted"  reward alone, with no preceding cue or behavior
 
-    cues: which sensory cues are shown at cue_time ("cue", "added_cue", or both).
+    cues: which sensory cues are shown ("cue", "added_cue", or both), each at cfg.onset(cue).
     """
     if kind not in ("rewarded", "omission", "unpredicted"):
         raise ValueError(f"Unknown trial kind: {kind!r}")
@@ -71,7 +79,7 @@ def make_trial(cfg: TaskConfig, kind: str = "rewarded", cues: tuple[str, ...] = 
 
     if kind in ("rewarded", "omission"):
         for cue in cues:
-            X += delay_line(cfg, cue, cfg.cue_time)
+            X += delay_line(cfg, cue, cfg.onset(cue))
         X += delay_line(cfg, "behavior", cfg.behavior_time)
     if kind in ("rewarded", "unpredicted"):
         r[cfg.reward_time] = cfg.reward_magnitude

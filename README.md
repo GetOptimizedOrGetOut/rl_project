@@ -72,6 +72,28 @@ with no pretraining, B gets a share of the prediction (V = 0.50).
 `figures/blocking.png` shows the training curves, V(t) within a trial, and the
 expectation each cue evokes.
 
+### Second-order conditioning
+
+```
+python run_second_order.py          # 150 / 40 / 150 trials in Phases One / Two / Three
+```
+
+1. **Phase One:** cue A (t = 10) → lever → reward.
+2. **Phase Two:** a new cue B (t = 5) comes before A, and no reward is delivered.
+3. **Phase Three:** cue B → lever → reward, with A no longer shown.
+
+In Phase Two, A's learned prediction acts as the reward for B. The prediction error
+moves from A's onset (+1.00 → −0.21) to B's onset (0 → +0.91) even though no reward
+is delivered. Phase Two is kept short (40 trials) because a long unrewarded phase
+eventually extinguishes both cues.
+
+Early in Phase Three the response to B dips below zero before rising to +0.99. In
+Phase Two, B's delay line learned negative weights from A's time onward to cancel
+A's unrewarded prediction. With A removed, nothing offsets them until the direct
+B → reward link moves back to B.
+`figures/second_order_conditioning.png` shows δ at each event across training, δ(t)
+on every trial, and δ(t) at the end of each phase.
+
 ## Layout
 
 - `td_dopamine/task.py`: trial structure, delay-line stimulus representation, the trial types (rewarded, omission, unpredicted), and the choice of cues shown
@@ -79,5 +101,6 @@ expectation each cue evokes.
 - `run_experiment.py`: training, probe trials, and plots
 - `plot_fig3.py`: the Fig. 3 3D reproduction
 - `run_blocking.py`: the blocking demonstration
+- `run_second_order.py`: the second-order conditioning demonstration
 
 Requires NumPy and Matplotlib.

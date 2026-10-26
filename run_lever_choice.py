@@ -235,7 +235,7 @@ def main():
     probes = {name: run_trial(probe_task, critic, actor, rng, learn=False, forced=a)[0]
               for name, a in (("pull", 1), ("wait", 0))}
 
-    print(f"Cue onset drawn uniformly from t = {args.cue_min}..{args.cue_max} on each trial")
+    print(f"Cue onset drawn uniformly from t = [{args.cue_min}, {args.cue_max}] on each trial")
     print(f"P(pull) at the cue: trial 1 {p_cue[0]:.2f}, end {p_cue[-1]:.3f}")
     print(f"Rewarded trials: first 50 {rewarded[:50].mean():.0%}, last 50 {rewarded[-50:].mean():.0%}")
     for task, p in policies:

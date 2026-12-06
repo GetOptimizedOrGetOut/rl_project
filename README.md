@@ -44,8 +44,8 @@ python run_experiment.py --reward-jitter --seed 4   # different random reward ti
 By default the reward comes a fixed 10 steps after the lever press. With `--reward-jitter`,
 each trial adds an offset drawn uniformly from the window (−5 to +5 when no values are
 given), so the reward arrives anywhere from t = 25 to t = 35. The window must keep the
-reward after the press and inside the trial. `run_blocking.py` and `run_second_order.py`
-take the same `--reward-jitter` and `--seed` options. In second-order conditioning, only
+reward after the press and inside the trial. `run_blocking.py`, `run_second_order.py`
+and `plot_fig3.py` take the same `--reward-jitter` and `--seed` options. In second-order conditioning, only
 Phases One and Three are jittered, because Phase Two has no reward. Without the flag,
 every script gives exactly the same results as before.
 
@@ -89,6 +89,12 @@ trial. At a learning rate small enough to give a gradual, smeared transfer (α =
 the response reaches the first cue only after about 110–200 trials. The Trial axis
 therefore shows every 5th trial (`--stride`), and the omission is placed on a plotted
 trial (row 20, which is training trial 100) so its dip is visible.
+
+With `python plot_fig3.py --reward-jitter`, the reward time is redrawn on every trial
+(t = 55–65 by default), and the time axis is extended to t = 65 so the latest reward
+still fits. The δ ridge still moves back to the first cue. Near the reward, however,
+δ and V stay rough from trial to trial instead of settling to zero, and the single
+omission dip is hard to pick out from that noise.
 
 A larger α (for example 0.5) gives a ridge that stays at full height. Both cue delay
 lines are active from t = 20 onward, so the effective learning rate there is 2α = 1,

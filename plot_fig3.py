@@ -10,16 +10,23 @@ the time the reward was expected.
 Top panel: prediction error delta(t) as a function of time and trial.
 Bottom panel: the learned value function V(t).
 
-Usage:  python plot_fig3.py [--trials 40] [--alpha 0.5] [--omit-trial 25] [--show]
+With --reward-jitter, the reward time is redrawn on every trial from a window
+around t = 60 (by default 55..65). The time axis is then extended past 60 so
+the latest possible reward still falls inside the trial.
+
+Usage:  python plot_fig3.py [--trials 40] [--stride 5] [--alpha 0.2] [--omit-trial 20]
+                            [--reward-jitter [LO HI]] [--seed S] [--show]
 """
 
 import argparse
+from dataclasses import replace
 from pathlib import Path
 
 import matplotlib
 import numpy as np
 
 from td_dopamine import TaskConfig, TDModel, make_trial
+from td_dopamine.cli import add_reward_jitter_args, jitter_label, task_config
 
 FIG_DIR = Path(__file__).parent / "figures"
 
@@ -27,7 +34,18 @@ FIG_DIR = Path(__file__).parent / "figures"
 FIG3_TASK = TaskConfig(n_steps=61, cue_time=10, behavior_time=20, reward_time=60)
 
 
-def simulate(cfg: TaskConfig, n_rows: int, stride: int, alpha: float, omit_row: int | None):
+def fig3_task(args, parser) -> TaskConfig:
+    """FIG3_TASK with the requested jitter, lengthened so a late reward still fits in the trial."""
+    if args.reward_jitter and len(args.reward_jitter) == 2:
+        late = max(args.reward_jitter[1], 0)
+    else:
+        late = 5 if args.reward_jitter is not None else 0  # bare --reward-jitter: default window
+    base = replace(FIG3_TASK, n_steps=FIG3_TASK.reward_time + 1 + late)
+    return task_config(args, parser, base=base)
+
+
+def simulate(cfg: TaskConfig, n_rows: int, stride: int, alpha: float, omit_row: int | None,
+             rng: np.random.Generator):
     """Train for n_rows * stride trials, recording every stride-th trial.
 
     With a complete serial compound, TD(0) moves the prediction back by at most
@@ -36,15 +54,19 @@ def simulate(cfg: TaskConfig, n_rows: int, stride: int, alpha: float, omit_row: 
     Each plotted row is therefore one sampled trial out of every `stride`.
     The omission trial is placed on a sampled trial so its dip is visible.
 
+    If cfg is jittered, each rewarded trial gets its own random reward time.
+
     Returns delta and V arrays of shape (n_rows + 1, n_steps).
     """
     model = TDModel(cfg.n_features, alpha=alpha, gamma=1.0)
-    rewarded, omission = make_trial(cfg, "rewarded"), make_trial(cfg, "omission")
     omit_trial = omit_row * stride if omit_row is not None else None
     deltas = np.zeros((n_rows + 1, cfg.n_steps))
     values = np.zeros((n_rows + 1, cfg.n_steps))
     for k in range(n_rows * stride + 1):
-        trial = omission if k == omit_trial else rewarded
+        if k == omit_trial:
+            trial = make_trial(cfg, "omission")
+        else:
+            trial = make_trial(cfg, "rewarded", reward_time=cfg.sample_reward_time(rng))
         delta, V = model.run_trial(trial, learn=True)
         if k % stride == 0:
             deltas[k // stride], values[k // stride] = delta, V
@@ -73,22 +95,35 @@ def main():
     parser.add_argument("--alpha", type=float, default=0.2)
     parser.add_argument("--omit-trial", type=int, default=20,
                         help="plotted row on which reward is withheld (-1 for none)")
+    add_reward_jitter_args(parser)
     parser.add_argument("--show", action="store_true", help="open the figure window after saving")
     args = parser.parse_args()
+    cfg = fig3_task(args, parser)
 
     if not args.show:
         matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
     omit = args.omit_trial if args.omit_trial >= 0 else None
-    deltas, values = simulate(FIG3_TASK, args.trials, args.stride, args.alpha, omit)
+    rng = np.random.default_rng(args.seed)
+    deltas, values = simulate(cfg, args.trials, args.stride, args.alpha, omit, rng)
+
+    d_lim, v_lim = (-1, 1), (0, 1)
+    title = "Development of prediction error signal through training"
+    if cfg.jittered:
+        # Trial-to-trial reward times make delta and V overshoot the usual range.
+        d_max = max(1, np.abs(deltas).max())
+        d_lim, v_lim = (-d_max, d_max), (min(0, values.min()), max(1, values.max()))
+        first, last = cfg.reward_window
+        title += f"\n({jitter_label(cfg.reward_jitter)}: reward at t = {first}–{last})"
+        print(f"Reward at t = {first}..{last}, time axis 0..{cfg.n_steps - 1} (seed {args.seed})")
 
     fig = plt.figure(figsize=(8, 11))
-    mesh(fig.add_subplot(2, 1, 1, projection="3d"), deltas, "Prediction error", (-1, 1),
+    mesh(fig.add_subplot(2, 1, 1, projection="3d"), deltas, "Prediction error", d_lim,
          "Prediction error δ(t)", args.stride)
-    mesh(fig.add_subplot(2, 1, 2, projection="3d"), values, "V", (0, 1),
+    mesh(fig.add_subplot(2, 1, 2, projection="3d"), values, "V", v_lim,
          "Value function V(t)", args.stride)
-    fig.suptitle("Development of prediction error signal through training", fontsize=12)
+    fig.suptitle(title, fontsize=12)
     fig.tight_layout()
 
     FIG_DIR.mkdir(exist_ok=True)

@@ -33,6 +33,45 @@ Figures are written to `figures/`:
 | `learning_heatmap.png` | δ(t) on every trial: the burst moves back from the reward, past the lever press, to the cue. |
 | `value_snapshots.png` | V(t) and δ(t) on selected trials (backward chaining of the prediction). |
 
+### Randomized reward delay
+
+```
+python run_experiment.py --reward-jitter            # reward 5 steps early to 5 steps late (t = 25–35)
+python run_experiment.py --reward-jitter -2 3       # any window LO HI around the fixed delay
+python run_experiment.py --reward-jitter --seed 4   # different random reward times
+```
+
+By default the reward comes a fixed 10 steps after the lever press. With `--reward-jitter`,
+each trial adds an offset drawn uniformly from the window (−5 to +5 when no values are
+given), so the reward arrives anywhere from t = 25 to t = 35. The window must keep the
+reward after the press and inside the trial. `run_blocking.py` and `run_second_order.py`
+take the same `--reward-jitter` and `--seed` options. In second-order conditioning, only
+Phases One and Three are jittered, because Phase Two has no reward. Without the flag,
+every script gives exactly the same results as before.
+
+The cue still predicts the reward, so the burst still moves back to the cue (δ ≈ 1 at
+t = 10). However, the delay lines can't tell when in the window the reward will come,
+or whether it has already come. As a result, the response at the reward never goes
+away:
+
+- **Reward delivered:** δ ≈ 1 − 1/11 ≈ 0.9 at the reward, whenever it falls in the
+  window. A run with α = 0.01 over 20,000 trials gives 0.87–0.89 at t = 25, 30 and 35.
+- **No reward at a given step:** each step in the window without the reward brings a
+  small dip of about −1/11.
+- **Reward omitted:** instead of a single −1 dip at t = 30, small dips spread across
+  t = 25–35 and add up to about −1.
+
+At the default α the reward responses are noisy from trial to trial (for example 0.90,
+1.11 and 0.98 for rewards at t = 30, 25 and 35 with seed 0), because every trial pulls
+the weights toward its own reward time. The same noise shows up in the other
+experiments. Blocking still occurs: across seeds 0–4, cue B alone evokes −0.13 to +0.12,
+against 0.46–0.58 for the unblocked control. In second-order conditioning, the burst
+still moves from A to B in Phase Two.
+
+Figures mark the window of possible reward times with a grey band, and the learning
+heatmap marks the actual reward time on each trial. `dopamine_responses.png` adds the
+earliest and latest rewards as probes.
+
 ### Fig. 3 reproduction
 
 ```
@@ -125,8 +164,9 @@ which the task as specified doesn't have.
 
 ## Layout
 
-- `td_dopamine/task.py`: trial structure, delay-line stimulus representation, the trial types (rewarded, omission, unpredicted), and the choice of cues shown
+- `td_dopamine/task.py`: trial structure, delay-line stimulus representation, the trial types (rewarded, omission, unpredicted), the choice of cues shown, and the optional reward-delay jitter
 - `td_dopamine/model.py`: the linear TD(0) learner
+- `td_dopamine/cli.py`: the `--reward-jitter` / `--seed` options shared by the experiment scripts
 - `run_experiment.py`: training, probe trials, and plots
 - `plot_fig3.py`: the Fig. 3 3D reproduction
 - `run_blocking.py`: the blocking demonstration
